@@ -170,6 +170,8 @@ try {
     }
     $r=Tool powershell @{command="Write-Output 'café'; [Console]::Error.WriteLine('stderr')"}
     Assert (-not $r.isError -and $r.text.Contains('café') -and $r.text.Contains('stderr') -and $r.details.exitCode -eq 0) 'powershell captures UTF-8 and stderr'
+    $r=Tool powershell @{command='if ($null -eq [Console]::ReadLine()) { "stdin-eof" } else { "stdin-open" }';timeout=5}
+    Assert (-not $r.isError -and $r.text.Contains('stdin-eof') -and -not $r.text.Contains('timed out')) 'powershell stdin is closed so input reads do not hang'
     $r=Tool powershell @{command='exit 7'}
     Assert ($r.isError -and $r.details.exitCode -eq 7) 'nonzero exit is an error result'
     $r=Tool powershell @{command="throw 'broken'"}

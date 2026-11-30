@@ -16,7 +16,7 @@ Reference Pi commit: `1cedd32724abfcb0915f76cc61b6827e2c16dbad`. Core coding too
 | .gitignore/.ignore | Basic patterns, negation, nesting, nested Git boundaries; no global ignores, info/exclude, or complete escape compatibility |
 | ls sorting, hidden entries, directory markers, limits | Supported |
 | bash | Replaced by powershell to meet the PowerShell-only requirement |
-| powershell timeout, nonzero exit, live updates | Supported; no default timeout; timeout specified in seconds |
+| powershell timeout, nonzero exit, live updates | Supported; no default timeout; timeout specified in seconds; stdin is closed for non-interactive execution |
 | Command tail truncation and full output | Last 2000 lines/50 KiB; full logs under workspace `.power-agent/output` |
 | Cancellation and process-tree termination | CancellationToken and native CLI cancellation; completed mutations are retained |
 | Tool results and structured output | text/content/details/structuredContent/isError |

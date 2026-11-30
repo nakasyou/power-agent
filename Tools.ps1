@@ -465,14 +465,14 @@ function Read-GoOutputUpdates($Readers,[scriptblock]$OnUpdate,[switch]$Flush) {
     }
 }
 
-function Invoke-GoPowerShell($Agent,$Arguments,[Threading.CancellationToken]$CancellationToken,[scriptblock]$OnUpdate) {
+function Invoke-GoPowerShell($Agent,$Arguments,[Threading.CancellationToken]$CancellationToken,[scriptblock]$OnUpdate,[scriptblock]$OnTick) {
     $directory=Resolve-GoPath $Agent '.power-agent/output'
     $null=[IO.Directory]::CreateDirectory($directory)
     $id=[guid]::NewGuid().ToString();$outputPath=Join-Path $directory "$id.log";$errorPath=Join-Path $directory "$id.err"
     $start=[Diagnostics.ProcessStartInfo]::new()
     $start.FileName=Join-Path $PSHOME $(if ($IsWindows) {'pwsh.exe'} else {'pwsh'})
     $start.WorkingDirectory=$Agent.Workspace;$start.UseShellExecute=$false
-    $start.RedirectStandardOutput=$true;$start.RedirectStandardError=$true
+    $start.RedirectStandardInput=$true;$start.RedirectStandardOutput=$true;$start.RedirectStandardError=$true
     foreach ($argument in @('-NoProfile','-NonInteractive','-EncodedCommand')) {$start.ArgumentList.Add($argument)}
     # Merge PowerShell streams in the child. Native stderr is captured without making it terminating.
     $command='[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); $ErrorActionPreference="Stop"; $PSNativeCommandUseErrorActionPreference=$false; try { & { '+$Arguments.command+' } *>&1 | Out-String -Stream | ForEach-Object { [Console]::WriteLine($_) }; if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE }; if (-not $?) { exit 1 } } catch { [Console]::WriteLine($_.ToString()); exit 1 }'
@@ -486,12 +486,16 @@ function Invoke-GoPowerShell($Agent,$Arguments,[Threading.CancellationToken]$Can
     $timer=[Diagnostics.Stopwatch]::StartNew();$status=$null;$reader=$null;$errorReader=$null;$started=$false
     try {
         $CancellationToken.ThrowIfCancellationRequested();$null=$process.Start();$started=$true
+        # Tool commands are non-interactive. Close stdin so a command that reads it
+        # receives EOF instead of silently competing with the terminal UI for input.
+        $process.StandardInput.Close()
         $stdout=$process.StandardOutput.BaseStream.CopyToAsync($output);$stderr=$process.StandardError.BaseStream.CopyToAsync($errors)
         if ($OnUpdate) {
             $reader=@{stream=[IO.FileStream]::new($outputPath,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite);decoder=[Text.Encoding]::UTF8.GetDecoder()}
             $errorReader=@{stream=[IO.FileStream]::new($errorPath,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite);decoder=[Text.Encoding]::UTF8.GetDecoder()}
         }
         while (-not $process.WaitForExit(100)) {
+            if ($OnTick) {$null=& $OnTick}
             if ($reader) {Read-GoOutputUpdates @($reader,$errorReader) $OnUpdate}
             if ($CancellationToken.IsCancellationRequested) {$status='Command aborted';$process.Kill($true);break}
             if ($Arguments.ContainsKey('timeout') -and $timer.Elapsed.TotalSeconds -ge $Arguments.timeout) {$status="Command timed out after $($Arguments.timeout) seconds";$process.Kill($true);break}
@@ -533,7 +537,7 @@ function Invoke-GoPowerShell($Agent,$Arguments,[Threading.CancellationToken]$Can
 function Invoke-GoTool {
     [CmdletBinding()]
     param([Parameter(Mandatory)]$Agent,[Parameter(Mandatory)][string]$Name,[Parameter(Mandatory)]$Arguments,
-        [Threading.CancellationToken]$CancellationToken=[Threading.CancellationToken]::None,[scriptblock]$OnUpdate)
+        [Threading.CancellationToken]$CancellationToken=[Threading.CancellationToken]::None,[scriptblock]$OnUpdate,[scriptblock]$OnTick)
     $mutex=$null;$locked=$false
     try {
         $CancellationToken.ThrowIfCancellationRequested()
@@ -570,7 +574,7 @@ function Invoke-GoTool {
             'read' {Invoke-GoRead $path $argumentsNormalized}
             'write' {Write-GoFile $path ([Text.Encoding]::UTF8.GetBytes($argumentsNormalized.content));New-GoToolResult "Wrote $([Text.Encoding]::UTF8.GetByteCount($argumentsNormalized.content)) bytes to $($argumentsNormalized.path)."}
             'edit' {Invoke-GoEdit $path $argumentsNormalized.edits $CancellationToken}
-            'powershell' {Invoke-GoPowerShell $Agent $argumentsNormalized $CancellationToken $OnUpdate}
+            'powershell' {Invoke-GoPowerShell $Agent $argumentsNormalized $CancellationToken $OnUpdate $OnTick}
             default {Invoke-GoSearch $Agent $Name $path $argumentsNormalized $CancellationToken}
         }
         if ($path -and $Name -in @('read','ls','grep','find')) {

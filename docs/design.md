@@ -43,7 +43,7 @@ The implementation uses standard PowerShell/.NET HTTP, process, and file APIs wi
 
 Edits match the LF-normalized original file. Fallback matching normalizes NFKC, trailing whitespace, quotes, and dashes, then maps touched lines back to the original content. All replacements are validated for uniqueness and overlap before reverse-order application. Bounded LCS generates diffs; large blocks use valid whole-block replacement patches. Named mutexes serialize mutations; installation uses same-directory temporary files.
 
-Command stdout/stderr is spooled asynchronously to disk. Incremental UTF-8 decoders preserve split multibyte characters. Results retain only a bounded tail; update callbacks receive small chunks. Child PowerShell streams are merged, with direct runtime stderr appended afterward.
+Command stdout/stderr is spooled asynchronously to disk. Child stdin is redirected and closed so commands cannot compete with the terminal UI for input or wait for interaction. Incremental UTF-8 decoders preserve split multibyte characters. Results retain only a bounded tail; update callbacks receive small chunks. Child PowerShell streams are merged, with direct runtime stderr appended afterward.
 
 Image blocks remain in history. Messages places them in `tool_result.content`; Chat/Responses adds associated user image messages after tool results. Disabled images omit binary attachments and send explanatory text.
 

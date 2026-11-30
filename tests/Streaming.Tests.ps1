@@ -140,6 +140,8 @@ try {
             $updates=@($events | Where-Object {$_.event.type -eq 'tool_output_delta'})
             $end=@($events | Where-Object {$_.event.type -eq 'tool_end'})[0]
             Assert ($updates.Count -ge 2 -and $updates[0].event.delta.Contains('tool-first') -and $updates[0].time -lt $end.time) "$protocol streams command output during execution"
+            $ticksDuringTool=@($events | Where-Object {$_.event.type -eq 'ui_tick' -and $_.time -ge $start.time -and $_.time -le $end.time})
+            Assert ($ticksDuringTool.Count -gt 0) "$protocol pumps UI cancellation input while command runs"
             Assert ($capture.requests.Count -eq 2 -and $capture.requests[0].body.stream -and $capture.requests[1].session -eq $agent.Id -and $capture.requests[0].auth -eq 'Bearer mock-stream-key') "$protocol stream flag and stable session/auth"
             $second=$capture.requests[1].body | ConvertTo-Json -Depth 100
             Assert ($second.Contains('call-stream') -and $second.Contains('tool-last')) "$protocol tool results replayed"
