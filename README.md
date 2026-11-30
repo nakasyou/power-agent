@@ -164,7 +164,7 @@ Images are limited to 5 MiB and sent at their original size. Automatic resizing 
 
 ### Commands, permissions, and cancellation
 
-The `powershell` tool takes `command` and an optional `timeout` in seconds, including fractions. There is no default command timeout. Results contain the last 2000 lines/50 KiB. Truncated or interrupted output is saved under `.power-agent/output/*.log` in the workspace. Successful, untruncated logs are removed. Nonzero exits are returned as tool errors. Child processes do not receive `OPENCODE_API_KEY`.
+The `powershell` tool takes `command` and an optional `timeout` in seconds, including fractions. There is no default command timeout. The child process is non-interactive and its stdin is closed, so commands that try to read terminal input receive EOF instead of hanging. Results contain the last 2000 lines/50 KiB. Truncated or interrupted output is saved under `.power-agent/output/*.log` in the workspace. Successful, untruncated logs are removed. Nonzero exits are returned as tool errors. Child processes do not receive `OPENCODE_API_KEY`.
 
 ```powershell
 $cancel = [Threading.CancellationTokenSource]::new()

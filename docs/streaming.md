@@ -13,7 +13,7 @@
 | `tool_output_delta` | `name`, `callId`, `delta` | Incremental PowerShell stdout/stderr |
 | `tool_end` | `name`, `callId`, `text`, `details`, `isError` | Tool completion or failure |
 | `retry` | `attempt`, `maxRetries`, `delaySeconds`, `status` | Before a transient-error retry wait |
-| `ui_tick` | None | During asynchronous network waits; ignore for transcript storage |
+| `ui_tick` | None | During asynchronous network and command waits; ignore for transcript storage |
 | `agent_error` | `message` | Failure/interruption; an exception also reaches the caller |
 
 Reasoning events contain only provider-supplied public content. Messages signatures/redacted thinking and Responses encrypted_content remain in raw history for replay, without display events. Chat OpenCode reasoning deltas map to `reasoning_content` for replay.

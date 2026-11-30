@@ -681,6 +681,8 @@ function Invoke-GoAgent {
     if ($Agent.Busy) { throw 'This agent already has an active turn.' }
     $Agent.Busy=$true
     $checkpoint=$Agent.History.Count
+    $toolTick=$null
+    if ($OnEvent) {$toolTick={& $OnEvent @{type='ui_tick'}}.GetNewClosure()}
     try {
         $Agent.History.Add(@{kind='user';text=$Prompt})
         if ($SessionPath) {Save-GoSession $Agent $SessionPath}
@@ -704,7 +706,7 @@ function Invoke-GoAgent {
                 if (-not $OnEvent -and -not $OnToolUpdate) {$bridge=$null}
                 try {
                     $arguments = if ($call.arguments -is [string]) { ConvertFrom-Json -InputObject $call.arguments -AsHashtable } else { $call.arguments }
-                    $result = Invoke-GoTool $Agent $call.name $arguments -CancellationToken $CancellationToken -OnUpdate $bridge
+                    $result = Invoke-GoTool $Agent $call.name $arguments -CancellationToken $CancellationToken -OnUpdate $bridge -OnTick $toolTick
                 } catch { $result=@{text=$_.Exception.Message;isError=$true} }
                 Publish-GoEvent $OnEvent @{type='tool_end';callId=$call.id;name=$call.name;text=$result.text;isError=$result.isError;details=$(if ($result.ContainsKey('details')) {$result.details} else {@{}})}
                 $Agent.History.Add(@{kind='result';callId=$call.id;text=$result.text;isError=$result.isError;content=$(if ($result.ContainsKey('content')) {$result.content} else {@()});details=$(if ($result.ContainsKey('details')) {$result.details} else {@()})})
